@@ -114,3 +114,37 @@ def test_build_digest_headers_rejects_an_unknown_algorithm():
 def test_keepalive_is_enabled_for_local_connections_only():
     assert _client().keepalive_interval == 30
     assert _client("mediation.tydom.com").keepalive_interval is None
+
+
+# Independent RFC 7616 computation (MD5, qop=auth), so the response hash itself
+# is checked and not only the fields around it.
+def _expected_response(header, realm, nonce):
+    import hashlib
+
+    def md5(s):
+        return hashlib.md5(s.encode()).hexdigest()
+
+    uri = f"/mediation/client?mac={MAC}&appli=1"
+    ha1 = md5(f"{MAC}:{realm}:{PASSWORD}")
+    ha2 = md5(f"GET:{uri}")
+    nc = _field(header, "nc")
+    cnonce = _field(header, "cnonce")
+    return md5(f"{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}")
+
+
+@pytest.mark.parametrize(
+    "challenge, realm, nonce",
+    [
+        (LOCAL_CHALLENGE, "Protected Area", "QUFBQUFB"),
+        (
+            'Digest realm="protected area", qop="auth", '
+            'nonce="0123456789abcdef0123456789abcdef"',
+            "protected area",
+            "0123456789abcdef0123456789abcdef",
+        ),
+    ],
+)
+def test_build_digest_headers_computes_a_valid_response(challenge, realm, nonce):
+    header = _client().build_digest_headers(challenge)
+
+    assert _field(header, "response") == _expected_response(header, realm, nonce)
