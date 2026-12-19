@@ -95,3 +95,22 @@ def test_default_mode_is_switch():
         incoming_bytes=b"", tydom_client=FakeTydomClient(), mqtt_client=None
     )
     assert handler.gate_mode == "switch"
+
+
+def test_unsupported_device_in_configuration_is_logged(caplog):
+    config = {
+        "endpoints": [
+            {
+                "id_endpoint": 42,
+                "id_device": 43,
+                "name": "Mystery",
+                "first_usage": "foo",
+                "last_usage": "bar",
+            }
+        ]
+    }
+    with caplog.at_level("WARNING"):
+        _run(MessageHandler.parse_config_data(config))
+
+    assert "name=Mystery, first_usage=foo, last_usage=bar" in caplog.text
+    assert "42_43" not in message_handler_module.device_type

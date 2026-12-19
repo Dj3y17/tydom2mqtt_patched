@@ -520,6 +520,18 @@ class MessageHandler:
                 device_type[device_unique_id] = "unknown"
                 device_endpoint[device_unique_id] = i["id_endpoint"]
 
+            if device_unique_id not in device_type:
+                # Not mapped: its data will be ignored. Log what the hub
+                # announces so the missing usage can be added.
+                logger.warning(
+                    "Unsupported device in Tydom configuration "
+                    "(id=%s, name=%s, first_usage=%s, last_usage=%s)",
+                    device_unique_id,
+                    i.get("name"),
+                    i.get("first_usage"),
+                    i.get("last_usage"),
+                )
+
         logger.debug("Configuration updated")
 
     async def parse_cmeta_data(self, parsed):
