@@ -1,5 +1,8 @@
 # Changelog
 
+# 3.6.1
+- :fire: Fix local connection on Tydom firmware 03.27.x: Digest challenge parsed from the hub (realm, opaque) and 30 s keep-alive (upstream PR #323)
+
 # 3.6.0
 - :star: Add support for garage door
 
