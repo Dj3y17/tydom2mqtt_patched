@@ -50,6 +50,7 @@ async def listen_tydom():
                         incoming_bytes=incoming_bytes_str,
                         tydom_client=tydom_client,
                         mqtt_client=mqtt_client,
+                        gate_mode=configuration.tydom_gate_mode,
                     )
                     await message_handler.incoming_triage()
                 except websockets.ConnectionClosed as e:

@@ -1,5 +1,8 @@
 # Changelog
 
+# 3.7.0
+- :star: Add `TYDOM_GATE_MODE` option to expose gates as a `switch` (default) or as a `cover` (original behaviour); the entity of the other mode is removed from Home Assistant
+
 # 3.6.1
 - :fire: Fix local connection on Tydom firmware 03.27.x: Digest challenge parsed from the hub (realm, opaque) and 30 s keep-alive (upstream PR #323)
 

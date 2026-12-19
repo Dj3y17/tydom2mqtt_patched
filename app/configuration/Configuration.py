@@ -22,11 +22,18 @@ TYDOM_IP = "TYDOM_IP"
 TYDOM_MAC = "TYDOM_MAC"
 TYDOM_PASSWORD = "TYDOM_PASSWORD"
 TYDOM_POLLING_INTERVAL = "TYDOM_POLLING_INTERVAL"
+TYDOM_GATE_MODE = "TYDOM_GATE_MODE"
 DELTADORE_LOGIN = "DELTADORE_LOGIN"
 DELTADORE_PASSWORD = "DELTADORE_PASSWORD"
 THERMOSTAT_CUSTOM_PRESETS = "THERMOSTAT_CUSTOM_PRESETS"
 THERMOSTAT_COOL_MODE_TEMP_DEFAULT = "THERMOSTAT_COOL_MODE_TEMP_DEFAULT"
 THERMOSTAT_HEAT_MODE_TEMP_DEFAULT = "THERMOSTAT_HEAT_MODE_TEMP_DEFAULT"
+
+# How gate devices are exposed to Home Assistant:
+# - "switch": a toggle switch (pulse / dry contact gates)
+# - "cover": a cover with device class "gate" (original tydom2mqtt behaviour)
+GATE_MODES = ("switch", "cover")
+DEFAULT_GATE_MODE = "switch"
 
 
 @dataclass
@@ -47,6 +54,7 @@ class Configuration:
     thermostat_cool_mode_temp_default = int
     thermostat_heat_mode_temp_default = int
     tydom_polling_interval = int
+    tydom_gate_mode = str
 
     def __init__(self):
         self.log_level = os.getenv(LOG_LEVEL, "INFO").upper()
@@ -62,6 +70,7 @@ class Configuration:
         self.tydom_mac = os.getenv(TYDOM_MAC, None)
         self.tydom_password = os.getenv(TYDOM_PASSWORD, None)
         self.tydom_polling_interval = os.getenv(TYDOM_POLLING_INTERVAL, 300)
+        self.tydom_gate_mode = os.getenv(TYDOM_GATE_MODE, DEFAULT_GATE_MODE)
         self.deltadore_login = os.getenv(DELTADORE_LOGIN, None)
         self.deltadore_password = os.getenv(DELTADORE_PASSWORD, None)
         self.thermostat_custom_presets = os.getenv(THERMOSTAT_CUSTOM_PRESETS, None)
@@ -108,6 +117,9 @@ class Configuration:
                         and data[TYDOM_POLLING_INTERVAL] != ""
                     ):
                         self.tydom_polling_interval = int(data[TYDOM_POLLING_INTERVAL])
+
+                    if TYDOM_GATE_MODE in data and data[TYDOM_GATE_MODE] != "":
+                        self.tydom_gate_mode = data[TYDOM_GATE_MODE]
 
                     if DELTADORE_LOGIN in data and data[DELTADORE_LOGIN] != "":
                         self.deltadore_login = data[DELTADORE_LOGIN]
@@ -204,6 +216,15 @@ class Configuration:
 
         if self.tydom_password is None or self.tydom_password == "":
             logger.error("Tydom password must be defined")
+            sys.exit(1)
+
+        self.tydom_gate_mode = str(self.tydom_gate_mode).strip().lower()
+        if self.tydom_gate_mode not in GATE_MODES:
+            logger.error(
+                "Tydom gate mode must be one of %s (got %s)",
+                "|".join(GATE_MODES),
+                self.tydom_gate_mode,
+            )
             sys.exit(1)
 
         logger.info("The configuration is valid")

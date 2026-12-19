@@ -310,13 +310,38 @@ device_name = dict()
 device_endpoint = dict()
 device_type = dict()
 
+# Gates whose discovery config of the other mode was already removed
+gate_discovery_cleaned = set()
+
 
 class MessageHandler:
-    def __init__(self, incoming_bytes, tydom_client, mqtt_client):
+    def __init__(self, incoming_bytes, tydom_client, mqtt_client, gate_mode="switch"):
         self.incoming_bytes = incoming_bytes
         self.tydom_client = tydom_client
         self.cmd_prefix = tydom_client.cmd_prefix
         self.mqtt_client = mqtt_client
+        # "switch" or "cover", see TYDOM_GATE_MODE in Configuration
+        self.gate_mode = gate_mode
+
+    def clean_gate_discovery(self, entity_id):
+        """Remove the Home Assistant entity left by the other gate mode.
+
+        Discovery configs are retained by the broker: after switching
+        TYDOM_GATE_MODE the gate would otherwise show up twice (a cover and
+        a switch). Done once per gate and per run.
+        """
+        if entity_id in gate_discovery_cleaned or self.mqtt_client is None:
+            return
+        stale_platform = "switch" if self.gate_mode == "cover" else "cover"
+        stale_topic = f"homeassistant/{stale_platform}/tydom/{entity_id}/config"
+        self.mqtt_client.mqtt_client.publish(stale_topic, None, qos=0, retain=True)
+        gate_discovery_cleaned.add(entity_id)
+        logger.info(
+            "Gate %s exposed as %s (removed stale %s discovery config)",
+            entity_id,
+            self.gate_mode,
+            stale_platform,
+        )
 
     async def incoming_triage(self):
         bytes_str = self.incoming_bytes
@@ -740,6 +765,7 @@ class MessageHandler:
                     if (
                         type_of_id == "garage_door_horizontal"
                         or type_of_id == "garage_door"
+                        or (type_of_id == "gate" and self.gate_mode == "cover")
                     ):
                         if (
                             element_name in deviceGaragelKeywords
@@ -757,7 +783,7 @@ class MessageHandler:
                                 attr_garage["cover_class"] = "gate"
                             attr_garage[element_name] = element_value
 
-                    if type_of_id == "gate":
+                    if type_of_id == "gate" and self.gate_mode == "switch":
                         # Expose gate devices as a switch (contact dry / pulse), not a cover
                         if element_validity == "upToDate":
                             attr_gate["device_id"] = device_id
@@ -766,7 +792,7 @@ class MessageHandler:
                             attr_gate["switch_name"] = print_id
                             attr_gate["name"] = print_id
                             attr_gate["device_type"] = "switch"
-                            logger.info(
+                            logger.debug(
                                 "GATE mapped as SWITCH (id=%s, endpoint=%s, name=%s, elem=%s=%s)",
                                 device_id,
                                 endpoint_id,
@@ -780,6 +806,11 @@ class MessageHandler:
                             # Try to provide a "level" state if possible (Switch.py reads "level")
                             if element_name in ["openState", "state", "level"]:
                                 attr_gate["level"] = element_value
+
+                    if type_of_id == "gate":
+                        self.clean_gate_discovery(
+                            str(device_id) + "_" + str(endpoint_id)
+                        )
 
                     if type_of_id == "conso":
                         if (
