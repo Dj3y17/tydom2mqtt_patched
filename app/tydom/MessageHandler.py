@@ -310,6 +310,9 @@ device_name = dict()
 device_endpoint = dict()
 device_type = dict()
 
+# Usages announced for gates: firmware 03.27.x reports "gate_horizontal"
+GATE_USAGES = ("gate", "gate_horizontal")
+
 # Gates whose discovery config of the other mode was already removed
 gate_discovery_cleaned = set()
 
@@ -480,7 +483,6 @@ class MessageHandler:
                 or i["last_usage"] == "klineWindowFrench"
                 or i["last_usage"] == "klineWindowSliding"
                 or i["last_usage"] == "garage_door"
-                or i["last_usage"] == "gate"
                 or i["last_usage"] == "awning"
                 or i["last_usage"] == "garage_door_horizontal"
                 or i["last_usage"] == "others"
@@ -498,6 +500,11 @@ class MessageHandler:
             ):
                 device_name[device_unique_id] = i["name"]
                 device_type[device_unique_id] = i["last_usage"]
+                device_endpoint[device_unique_id] = i["id_endpoint"]
+
+            if i["last_usage"] in GATE_USAGES:
+                device_name[device_unique_id] = i["name"]
+                device_type[device_unique_id] = "gate"
                 device_endpoint[device_unique_id] = i["id_endpoint"]
 
             if i["last_usage"] == "alarm":

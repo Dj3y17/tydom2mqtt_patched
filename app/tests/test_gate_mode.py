@@ -114,3 +114,22 @@ def test_unsupported_device_in_configuration_is_logged(caplog):
 
     assert "name=Mystery, first_usage=foo, last_usage=bar" in caplog.text
     assert "42_43" not in message_handler_module.device_type
+
+
+@pytest.mark.parametrize("last_usage", ["gate", "gate_horizontal"])
+def test_gate_usages_are_mapped_to_gate(last_usage):
+    config = {
+        "endpoints": [
+            {
+                "id_endpoint": 7,
+                "id_device": 8,
+                "name": "_Portail 1",
+                "first_usage": "gate",
+                "last_usage": last_usage,
+            }
+        ]
+    }
+    _run(MessageHandler.parse_config_data(config))
+
+    assert message_handler_module.device_type["7_8"] == "gate"
+    assert message_handler_module.device_name["7_8"] == "_Portail 1"
